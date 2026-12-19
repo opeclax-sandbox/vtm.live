@@ -1,14 +1,53 @@
 # VITAMIN.LIVE — Social Video
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+Nền tảng social video mobile-first kiểu TikTok, xây dựng bằng React, Vite, Express, tRPC và Drizzle.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## Tính năng hiện có
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+- Feed video dọc mobile-first.
+- LIVE, Khám phá và Hồ sơ.
+- Đăng nhập OAuth.
+- Upload video trực tiếp lên object storage.
+- Giới hạn video tối đa 30 phút.
+- HTTP Range streaming, `206 Partial Content` và caching.
+- Giao diện kết nối Instagram prototype.
+- Thiết kế thuật toán đề xuất video hot riêng cho VITAMIN.LIVE.
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+## Phát triển cục bộ
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+```bash
+pnpm install
+pnpm dev
+```
+
+Các lệnh khác:
+
+```bash
+pnpm build
+pnpm start
+pnpm check
+pnpm test
+pnpm db:migrate
+pnpm db:push
+```
+
+Server dùng `PORT` (mặc định `3000`).
+
+## Tài liệu
+
+- [Kiểm tra Instagram Live API](./instagram-live-api-check.md)
+- [Thiết kế thuật toán đề xuất](./recommendation-design.md)
+- [Sơ đồ kiến trúc đề xuất](./recommendation-architecture.md)
+- [Mermaid kiến trúc](./recommendation-architecture.mmd)
+- [Mermaid luồng dữ liệu](./recommendation-data-flow.mmd)
+
+## Trạng thái Instagram
+
+Instagram API thật chưa được cấu hình vì cần Meta App ID, App Secret, access token, account ID và webhook. API chính thức không cung cấp feed đề xuất cá nhân hóa để tải hàng loạt video; hướng tích hợp phù hợp là nội dung do chủ sở hữu cấp quyền và multistream RTMP.
+
+## Bảo mật và cấu hình
+
+- `server/_core/publicConfig.ts` chỉ expose các giá trị runtime được phép công khai.
+- Private keys và access token phải được lưu server-side qua secret/configuration manager.
+- Không commit `.env`, token, App Secret hoặc credential vào repository.
+- Object storage và CDN/cache tiếp tục được dùng cho media delivery.
