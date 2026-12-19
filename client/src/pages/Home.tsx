@@ -241,7 +241,7 @@ function VideoCard({
   const togglePlayback = () => {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) {
+    if (paused) {
       video.play().catch(() => undefined);
       setPaused(false);
     } else {

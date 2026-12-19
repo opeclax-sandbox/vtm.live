@@ -27,11 +27,12 @@ pnpm build
 pnpm start
 pnpm check
 pnpm test
+pnpm test:e2e
 pnpm db:migrate
 pnpm db:push
 ```
 
-Server dùng `PORT` (mặc định `3000`).
+Server dùng `PORT` (mặc định `3000`). Lệnh `pnpm test:e2e` tự khởi động dev server, dùng viewport mobile 390×844 và kiểm tra portrait player, horizontal overflow, vertical scroll-snap, swipe lên/xuống và hiển thị metadata/action rail khi pause.
 
 ## Tài liệu
 
