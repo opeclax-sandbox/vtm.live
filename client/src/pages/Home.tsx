@@ -253,7 +253,19 @@ function VideoCard({
   return (
     <article className="video-card" onDoubleClick={onLike}>
       <img className="video-poster" src={item.cover} alt="" />
-      <video ref={videoRef} className="video-player" src={item.video} poster={item.cover} autoPlay loop muted={muted} playsInline preload="auto" />
+      <video
+        ref={videoRef}
+        className="video-player"
+        src={item.video}
+        poster={item.cover}
+        autoPlay
+        loop
+        muted={muted}
+        playsInline
+        preload="auto"
+        disablePictureInPicture
+        controlsList="nodownload noremoteplayback"
+      />
       <div className="video-shade" />
       <button className="video-click-layer" aria-label={paused ? "Phát video" : "Tạm dừng video"} onClick={togglePlayback}>
         {paused && <span className="pause-indicator"><Play size={32} fill="white" /></span>}
