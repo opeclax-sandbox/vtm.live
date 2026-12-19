@@ -1,0 +1,61 @@
+sequenceDiagram
+  autonumber
+  actor Viewer as Người xem
+  participant App as VITAMIN.LIVE Client
+  participant API as Feed/Event API
+  participant Cache as Feed Cache
+  participant Rec as Candidate + Ranker
+  participant DB as SQL/Video DB
+  participant Store as Event Store
+  participant Worker as Aggregation Worker
+  participant Profile as Session Profile
+  participant Hot as Hot Score Job
+  participant Mod as Moderation/Anti-fraud
+
+  Viewer->>App: Mở feed, có hoặc chưa đăng nhập
+  App->>App: Đọc anonymous_session_id
+  App->>API: GET /api/feed?session_id=...&cursor=...
+  API->>Cache: Tìm feed đã xếp hạng
+  alt Cache hit
+    Cache-->>API: Danh sách video + cursor
+  else Cache miss
+    API->>Rec: Yêu cầu candidate pool
+    Rec->>DB: Lấy video mới, hot, LIVE, creator/topic liên quan
+    DB-->>Rec: 300–1000 candidates
+    Rec->>Profile: Đọc topic/creator/format affinity
+    Profile-->>Rec: Hồ sơ sở thích session
+    Rec->>Rec: Tính hot_score + final_score
+    Rec->>Rec: Diversity, frequency cap, dedup
+    Rec->>Mod: Kiểm tra status, copyright, report, fraud penalty
+    Mod-->>Rec: Candidates hợp lệ
+    Rec-->>Cache: Lưu 10–20 video trong 30–60 giây
+    Rec-->>API: Feed đã xếp hạng
+  end
+  API-->>App: Feed + impression_id
+  App->>Viewer: Phát video qua CDN/object storage
+
+  Viewer->>App: Xem, bỏ qua, like, comment, share, report
+  App->>API: POST /api/events với impression_id
+  API->>Store: Ghi event append-only
+  Store-->>API: accepted
+  API-->>App: 202 Accepted
+
+  par Cập nhật realtime nhẹ
+    Store->>Profile: Cập nhật affinity/session signals
+    Profile-->>Profile: Topic/creator/format counters
+  and Tính thống kê định kỳ
+    Store->>Worker: Đọc event mới
+    Worker->>Worker: Lọc qualified views và bot
+    Worker->>DB: Cập nhật watch time, retention, likes, shares, reports
+    Worker->>Mod: Gửi tín hiệu bất thường
+    Mod-->>DB: Cập nhật trust/moderation state
+  end
+
+  loop Mỗi 1–5 phút
+    Hot->>DB: Đọc stats cửa sổ 1h/6h/24h
+    Hot->>Hot: Tính velocity, freshness, hot_score
+    Hot->>Cache: Làm mới top hot và feed candidates
+  end
+
+  App->>API: GET /api/feed?cursor=next
+  API-->>App: Feed mới, đã cá nhân hóa và đa dạng hóa

@@ -1,0 +1,73 @@
+flowchart LR
+  subgraph CLIENT[Thiết bị người xem]
+    U[Người xem chưa đăng nhập]
+    S[Session ID / cookie ẩn danh]
+    P[Player video dọc]
+  end
+
+  subgraph EDGE[Lớp truy cập]
+    CDN[CDN / Object Storage Cache]
+    API[Express API\nFeed + Events + Video]
+    AUTH[Auth tuỳ chọn]
+  end
+
+  subgraph REC[Recommendation Platform]
+    CAND[Candidate Generator\nTop hot / mới / following / LIVE / khám phá]
+    RANK[Ranker\nHot score + cá nhân hóa]
+    DIVERSE[Diversity + Frequency Cap\nCreator/topic dedup]
+    FILTER[Safety / Copyright / Moderation Filter]
+    CACHE[Feed Cache\nRedis hoặc KV]
+  end
+
+  subgraph DATA[Dữ liệu nền tảng]
+    DB[(SQL Database)]
+    EVENTS[(Append-only Event Store)]
+    STATS[(Hourly/Daily Stats)]
+    PROFILE[(Session Profiles\nTopic / Creator / Format affinity)]
+    VIDEO[(Video Metadata\nDuration / Topic / Status)]
+  end
+
+  subgraph JOBS[Workers và tính toán định kỳ]
+    INGEST[Event Ingest Worker]
+    AGG[Aggregation Worker\nQualified views / retention / velocity]
+    HOT[Hot Score Job\n1h / 6h / 24h]
+    PROFILEJOB[Profile Update Job]
+    MOD[Moderation / Anti-fraud Worker]
+    AB[A/B Test + KPI Monitor]
+  end
+
+  U --> S --> P
+  P -->|feed request + session_id| API
+  AUTH -.-> API
+  API --> CACHE
+  CACHE -. cache miss .-> CAND
+  CAND --> RANK --> DIVERSE --> FILTER --> API
+  FILTER --> CACHE
+  API -->|video URL| CDN
+  CDN --> P
+
+  P -->|impression / watch / like / share / report| API
+  API --> EVENTS
+  EVENTS --> INGEST --> AGG
+  AGG --> STATS
+  AGG --> DB
+  STATS --> HOT --> CAND
+  EVENTS --> PROFILEJOB --> PROFILE
+  PROFILE --> RANK
+  VIDEO --> CAND
+  DB --> VIDEO
+  MOD --> FILTER
+  EVENTS --> MOD
+  API --> AB
+  STATS --> AB
+
+  classDef client fill:#e9d5ff,stroke:#7e22ce,color:#1f2937;
+  classDef edge fill:#cffafe,stroke:#0891b2,color:#1f2937;
+  classDef rec fill:#fef3c7,stroke:#d97706,color:#1f2937;
+  classDef data fill:#dcfce7,stroke:#16a34a,color:#1f2937;
+  classDef jobs fill:#fee2e2,stroke:#dc2626,color:#1f2937;
+  class U,S,P client;
+  class CDN,API,AUTH edge;
+  class CAND,RANK,DIVERSE,FILTER,CACHE rec;
+  class DB,EVENTS,STATS,PROFILE,VIDEO data;
+  class INGEST,AGG,HOT,PROFILEJOB,MOD,AB jobs;
