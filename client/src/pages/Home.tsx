@@ -29,6 +29,7 @@ import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { startLogin } from "@/const";
 
 type Tab = "home" | "live" | "discover" | "profile";
 
@@ -173,8 +174,7 @@ function LoginModal({ onClose }: { onClose: () => void }) {
       toast.error("Nhập email và mật khẩu để tiếp tục.");
       return;
     }
-    toast.success("Đã ghi nhận phiên đăng nhập demo.");
-    onClose();
+    startLogin();
   };
 
   return (
@@ -198,8 +198,8 @@ function LoginModal({ onClose }: { onClose: () => void }) {
           </form>
           <div className="or-divider"><span>Hoặc tiếp tục với</span></div>
           <div className="social-login-row">
-            <button type="button" onClick={() => toast.info("Google OAuth đã sẵn sàng để cấu hình.")}><strong className="google-g">G</strong> Tiếp tục với Google</button>
-            <button type="button" onClick={() => toast.info("GitHub OAuth đã sẵn sàng để cấu hình.")}><strong className="github-mark">●</strong> Tiếp tục với GitHub</button>
+            <button type="button" onClick={() => startLogin("google")}><strong className="google-g">G</strong> Tiếp tục với Google</button>
+            <button type="button" onClick={() => startLogin("github")}><strong className="github-mark">●</strong> Tiếp tục với GitHub</button>
           </div>
           <p className="signup-copy">Chưa có tài khoản? <button onClick={() => toast.info("Form đăng ký sẽ dùng chung luồng xác thực.")}>Đăng ký</button></p>
         </div>
