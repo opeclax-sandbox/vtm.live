@@ -8,6 +8,8 @@ import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { sdk } from "./sdk";
+import { storageGetSignedPutUrl } from "../storage";
 
 const VIDEO_SOURCES: Record<string, string> = {
   "mt-baker": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
@@ -71,6 +73,40 @@ async function startServer() {
   // Keep long videos seekable: browsers request byte ranges and the edge may reuse them.
   app.get("/api/media/stream/:id", streamVideo);
   app.head("/api/media/stream/:id", streamVideo);
+  app.post("/api/media/upload-url", async (req, res) => {
+    try {
+      await sdk.authenticateRequest(req);
+    } catch {
+      res.status(401).json({ error: "Đăng nhập để tải video lên" });
+      return;
+    }
+
+    const filename = typeof req.body?.filename === "string" ? req.body.filename : "";
+    const contentType = typeof req.body?.contentType === "string" ? req.body.contentType : "";
+    if (!contentType.startsWith("video/")) {
+      res.status(400).json({ error: "Chỉ chấp nhận tệp video" });
+      return;
+    }
+
+    const safeName = filename
+      .normalize("NFKC")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 120) || "video.mp4";
+
+    try {
+      const { key, url } = await storageGetSignedPutUrl(`videos/${safeName}`);
+      res.json({
+        key,
+        uploadUrl: url,
+        publicUrl: `/manus-storage/${key}`,
+        maxDurationSeconds: 30 * 60,
+      });
+    } catch (error) {
+      console.error("[Storage] Failed to create video upload URL", error);
+      res.status(503).json({ error: "Object storage hiện chưa sẵn sàng" });
+    }
+  });
   registerOAuthRoutes(app);
   // tRPC API
   app.use(

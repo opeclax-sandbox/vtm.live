@@ -102,6 +102,31 @@ export async function storagePutPublic(
 }
 
 /**
+ * Create a short-lived direct browser upload URL for a public asset.
+ * The caller must authenticate and validate the file before calling this helper.
+ */
+export async function storageGetSignedPutUrl(
+  relKey: string,
+): Promise<{ key: string; url: string }> {
+  const { forgeUrl, forgeKey } = getForgeConfig();
+  const key = appendHashSuffix(ensureSpacePrefix(relKey, "public/"));
+  const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
+  presignUrl.searchParams.set("path", key);
+
+  const response = await fetch(presignUrl, {
+    headers: { Authorization: `Bearer ${forgeKey}` },
+  });
+  if (!response.ok) {
+    const message = await response.text().catch(() => response.statusText);
+    throw new Error(`Storage upload URL failed (${response.status}): ${message}`);
+  }
+
+  const { url } = (await response.json()) as { url: string };
+  if (!url) throw new Error("Storage did not return an upload URL");
+  return { key, url };
+}
+
+/**
  * Upload an access-controlled private file under `private/`.
  * Returns `{ key }` only — `/manus-storage/private/*` is permanently blocked (404).
  * Store `key` in your DB and issue short-lived URLs via `storageGetSignedUrl(key, 300)`

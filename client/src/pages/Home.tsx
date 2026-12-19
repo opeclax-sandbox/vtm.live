@@ -28,6 +28,7 @@ import {
 import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 type Tab = "home" | "live" | "discover" | "profile";
 
@@ -327,6 +328,7 @@ function CommentsSheet({ onClose }: { onClose: () => void }) {
 }
 
 export default function Home() {
+  const { isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [loginOpen, setLoginOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -345,17 +347,47 @@ export default function Home() {
   const handleVideoUpload = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (!isAuthenticated) {
+      toast.info("Đăng nhập để lưu video vào object storage.");
+      setLoginOpen(true);
+      event.target.value = "";
+      return;
+    }
     const previewUrl = URL.createObjectURL(file);
     const probe = document.createElement("video");
     probe.preload = "metadata";
-    probe.onloadedmetadata = () => {
+    probe.onloadedmetadata = async () => {
       URL.revokeObjectURL(previewUrl);
       if (probe.duration > MAX_VIDEO_DURATION_SECONDS) {
         toast.error("Video vượt quá giới hạn 30 phút.");
-      } else {
-        toast.success(`Đã nhận video “${file.name}” — tối đa 30 phút.`);
+        event.target.value = "";
+        return;
       }
-      event.target.value = "";
+
+      const loadingToast = toast.loading("Đang chuẩn bị object storage...");
+      try {
+        const response = await fetch("/api/media/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ filename: file.name, contentType: file.type }),
+        });
+        const payload = (await response.json()) as { uploadUrl?: string; publicUrl?: string; error?: string };
+        if (!response.ok || !payload.uploadUrl) throw new Error(payload.error || "Không thể tạo upload URL");
+
+        const uploadResponse = await fetch(payload.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type },
+          body: file,
+        });
+        if (!uploadResponse.ok) throw new Error("Object storage từ chối file video");
+        toast.success(`Đã lưu “${file.name}” vào object storage.`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Upload video thất bại.");
+      } finally {
+        toast.dismiss(loadingToast);
+        event.target.value = "";
+      }
     };
     probe.onerror = () => {
       URL.revokeObjectURL(previewUrl);
