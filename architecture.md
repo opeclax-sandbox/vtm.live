@@ -21,10 +21,10 @@ Bố cục **vertical stage + orbiting controls**: feed video nằm trong một 
 - **Glass cards**: các panel phụ dùng nền trắng 4–7%, viền trắng 10% và blur nhẹ, không đổ bóng nặng.
 
 ## Interaction Philosophy
-Chạm hoặc click vào video để pause/play. Nhấn đúp để like. Các action dùng icon tròn bán trong suốt để không che nội dung. Chuyển tab không reset trạng thái đã xem. Modal đăng nhập dùng lớp phủ tối và đường viền gradient tím để nối trực tiếp với reference screen.
+Chạm hoặc click vào video để pause/play. Khi đang phát, sân khấu giữ tối giản: chỉ còn video, trạng thái phát và âm thanh; title/caption cùng action rail được ẩn để không che nội dung. Khi pause, title nhỏ gọn và các action like/comment/share/save xuất hiện lại để người dùng thao tác. Nhấn đúp để like. Chuyển tab không reset trạng thái đã xem. Modal đăng nhập dùng lớp phủ tối và đường viền gradient tím để nối trực tiếp với reference screen.
 
 ## Animation
-Feed snap mượt bằng CSS `scroll-snap-type`. Logo shimmer rất nhẹ khi tải. LIVE beacon pulse 2 giây. Các like/save có scale 1.08 trong 180ms; panel xuất hiện bằng translateY 8px + opacity. Tránh animation liên tục trên video để giảm phân tâm và hỗ trợ máy yếu.
+Feed snap mượt bằng CSS `scroll-snap-type`. Logo shimmer rất nhẹ khi tải. LIVE beacon pulse 2 giây. Các like/save có scale 1.08 trong 180ms; panel xuất hiện bằng translateY 8px + opacity. Tránh animation liên tục trên video để giảm phân tâm và hỗ trợ máy yếu. Video upload client-side chặn duration lớn hơn 30 phút.
 
 ## Typography System
 Dùng Inter/system sans cho UI và metadata: 11–13px cho overline, 14–16px cho body, 20–26px cho tiêu đề. Wordmark dùng sans đậm, letter-spacing 0.12em; phần `.LIVE` màu tím. CTA dùng chữ hoa nhẹ, trọng lượng 750.

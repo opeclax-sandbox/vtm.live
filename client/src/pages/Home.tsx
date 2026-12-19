@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { toast } from "sonner";
 
 type Tab = "home" | "live" | "discover" | "profile";
@@ -60,6 +60,7 @@ type LiveRoom = {
 };
 
 const VIDEO_URL = "https://storage.googleapis.com/coverr-main/mp4/Mt_Baker.mp4";
+const MAX_VIDEO_DURATION_SECONDS = 30 * 60;
 
 const videos: VideoItem[] = [
   {
@@ -261,23 +262,25 @@ function VideoCard({
         {item.isLive ? <span className="live-pill"><i /> LIVE</span> : <span className="quiet-pill">Đang phát</span>}
       </div>
       <button className="sound-toggle" aria-label={muted ? "Bật âm thanh" : "Tắt âm thanh"} onClick={onMute}>{muted ? <VolumeX size={17} /> : <Volume2 size={17} />}</button>
-      <div className="video-info">
-        <div className="creator-line"><img src={item.avatar} alt="" /><div><strong>@{item.creator}</strong><span>{item.displayName}</span></div><button className={followed ? "following-button" : "follow-button"} onClick={onFollow}>{followed ? <><Check size={13} /> Đang theo dõi</> : <><Plus size={14} /> Theo dõi</>}</button></div>
-        <h2>{item.title}</h2>
-        <p>{item.caption}</p>
-        <div className="tag-row">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>
-        <div className="sound-line"><Disc3 size={14} /><span>{item.sound}</span></div>
-      </div>
-      <div className="action-rail">
-        <button className={liked ? "action-button active" : "action-button"} onClick={onLike}><Heart size={23} fill={liked ? "currentColor" : "none"} /><span>{formatCount(item.likes + (liked ? 1 : 0))}</span></button>
-        <button className="action-button" onClick={onComment}><MessageCircle size={23} /><span>{formatCount(item.comments)}</span></button>
-        <button className={saved ? "action-button active" : "action-button"} onClick={onSave}><Bookmark size={22} fill={saved ? "currentColor" : "none"} /><span>{saved ? "Đã lưu" : "Lưu"}</span></button>
-        <button className="action-button" onClick={onShare}><Share2 size={22} /><span>Chia sẻ</span></button>
-        <button className="action-button more-button" aria-label="Thêm"><MoreHorizontal size={22} /></button>
-      </div>
+      {paused && <>
+        <div className="video-info">
+          <div className="creator-line"><img src={item.avatar} alt="" /><div><strong>@{item.creator}</strong><span>{item.displayName}</span></div><button className={followed ? "following-button" : "follow-button"} onClick={onFollow}>{followed ? <><Check size={13} /> Đang theo dõi</> : <><Plus size={14} /> Theo dõi</>}</button></div>
+          <h2>{item.title}</h2>
+          <p>{item.caption}</p>
+          <div className="tag-row">{item.tags.map((tag) => <span key={tag}>#{tag}</span>)}</div>
+          <div className="sound-line"><Disc3 size={14} /><span>{item.sound}</span></div>
+        </div>
+        <div className="action-rail">
+          <button className={liked ? "action-button active" : "action-button"} onClick={onLike}><Heart size={23} fill={liked ? "currentColor" : "none"} /><span>{formatCount(item.likes + (liked ? 1 : 0))}</span></button>
+          <button className="action-button" onClick={onComment}><MessageCircle size={23} /><span>{formatCount(item.comments)}</span></button>
+          <button className={saved ? "action-button active" : "action-button"} onClick={onSave}><Bookmark size={22} fill={saved ? "currentColor" : "none"} /><span>{saved ? "Đã lưu" : "Lưu"}</span></button>
+          <button className="action-button" onClick={onShare}><Share2 size={22} /><span>Chia sẻ</span></button>
+          <button className="action-button more-button" aria-label="Thêm"><MoreHorizontal size={22} /></button>
+        </div>
+      </>}
       <div className="sound-disc"><Disc3 size={16} /></div>
       {item.isLive && <div className="now-playing"><Radio size={13} /> Đang có {formatCount(item.views)} người xem</div>}
-      <button className="comment-hint" onClick={onOpenComments}><MessageCircle size={14} /> Bình luận về video này...</button>
+      {paused && <button className="comment-hint" onClick={onOpenComments}><MessageCircle size={14} /> Bình luận về video này...</button>}
     </article>
   );
 }
@@ -332,10 +335,34 @@ export default function Home() {
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [followed, setFollowed] = useState<Record<string, boolean>>({});
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const handleSearch = (query: string) => {
     if (!query.trim()) return;
     toast.success(`Đang tìm kiếm “${query}”`);
+  };
+
+  const handleVideoUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    const probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => {
+      URL.revokeObjectURL(previewUrl);
+      if (probe.duration > MAX_VIDEO_DURATION_SECONDS) {
+        toast.error("Video vượt quá giới hạn 30 phút.");
+      } else {
+        toast.success(`Đã nhận video “${file.name}” — tối đa 30 phút.`);
+      }
+      event.target.value = "";
+    };
+    probe.onerror = () => {
+      URL.revokeObjectURL(previewUrl);
+      toast.error("Không đọc được video này.");
+      event.target.value = "";
+    };
+    probe.src = previewUrl;
   };
 
   const tabLabel: Record<Tab, string> = { home: "Dành cho bạn", live: "LIVE", discover: "Khám phá", profile: "Hồ sơ" };
@@ -352,7 +379,8 @@ export default function Home() {
         {activeTab === "profile" && <ProfilePanel onConnect={() => { setConnected((current) => !current); toast.success(connected ? "Đã ngắt kết nối Instagram." : "Đã kết nối Instagram demo."); }} />}
         <aside className="desktop-rail"><div className="rail-card rail-live"><div className="rail-card-heading"><span><i className="live-dot" /> ĐANG LIVE</span><button onClick={() => setActiveTab("live")}>Xem tất cả</button></div><div className="rail-live-feature"><img src={liveRooms[0].cover} alt="" /><div><strong>{liveRooms[0].title}</strong><span><img src={liveRooms[0].avatar} alt="" /> @{liveRooms[0].creator} · {liveRooms[0].viewers} đang xem</span></div><button className="play-circle" onClick={() => setActiveTab("live")}><Play size={14} fill="white" /></button></div></div><div className="rail-card connect-rail"><div className="rail-instagram"><Instagram size={18} /></div><div><span className="eyebrow">NGUỒN CỦA BẠN</span><h3>Instagram</h3><p>{connected ? "Đã kết nối demo" : "Chưa kết nối tài khoản"}</p></div><button className={connected ? "connected-button" : "plus-button"} onClick={() => { setConnected((current) => !current); toast.success(connected ? "Đã ngắt kết nối Instagram." : "Đã kết nối Instagram demo."); }}>{connected ? <Check size={15} /> : <Plus size={17} />}</button></div><div className="rail-note"><Headphones size={15} /><span>Âm thanh của bạn<br /><strong>Chạm để tạo playlist</strong></span><button>→</button></div></aside>
       </main>
-      <nav className="bottom-nav"><button className={activeTab === "home" ? "active" : ""} onClick={() => setActiveTab("home")}><Sparkles size={20} /><span>Feed</span></button><button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><Radio size={20} /><span>LIVE</span></button><button className="create-button" onClick={() => toast.info("Tính năng đăng video sẽ mở ở bản tiếp theo.")}><Plus size={22} /></button><button className={activeTab === "discover" ? "active" : ""} onClick={() => setActiveTab("discover")}><Search size={20} /><span>Khám phá</span></button><button className={activeTab === "profile" ? "active" : ""} onClick={() => setActiveTab("profile")}><UserRound size={20} /><span>Hồ sơ</span></button></nav>
+      <input ref={uploadInputRef} className="hidden-upload-input" type="file" accept="video/*" onChange={handleVideoUpload} />
+      <nav className="bottom-nav"><button className={activeTab === "home" ? "active" : ""} onClick={() => setActiveTab("home")}><Sparkles size={20} /><span>Feed</span></button><button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><Radio size={20} /><span>LIVE</span></button><button className="create-button" title="Đăng video tối đa 30 phút" aria-label="Đăng video tối đa 30 phút" onClick={() => uploadInputRef.current?.click()}><Plus size={22} /></button><button className={activeTab === "discover" ? "active" : ""} onClick={() => setActiveTab("discover")}><Search size={20} /><span>Khám phá</span></button><button className={activeTab === "profile" ? "active" : ""} onClick={() => setActiveTab("profile")}><UserRound size={20} /><span>Hồ sơ</span></button></nav>
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
       {commentsOpen && <CommentsSheet onClose={() => setCommentsOpen(false)} />}
     </div>

@@ -70,7 +70,7 @@ button, a { cursor: pointer; }
 .creator-line span { color: rgba(255,255,255,.65); font-size: 10px; }
 .follow-button, .following-button { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; padding: 5px 8px; border: 1px solid rgba(255,255,255,.37); border-radius: 5px; background: rgba(0,0,0,.14); font-size: 10px; font-weight: 700; white-space: nowrap; }
 .following-button { color: #d7c4ff; border-color: rgba(168,103,255,.55); }
-.video-info h2 { margin: 0 0 7px; font-size: clamp(19px, 2.1vw, 23px); line-height: 1.12; letter-spacing: -.025em; }
+.video-info h2 { margin: 0 0 7px; font-size: clamp(17px, 1.8vw, 19px); line-height: 1.16; letter-spacing: -.02em; }
 .video-info p { max-width: 315px; margin: 0 0 8px; color: rgba(255,255,255,.82); font-size: 12px; line-height: 1.42; }
 .tag-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
 .tag-row span { color: #d4baff; font-size: 11px; font-weight: 650; }
@@ -86,6 +86,7 @@ button, a { cursor: pointer; }
 .sound-disc svg { color: #ded4ef; }
 .now-playing { position: absolute; z-index: 3; left: 20px; top: 58px; display: inline-flex; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 5px; background: rgba(7,3,13,.36); color: #eadffb; font-size: 10px; }
 .comment-hint { display: none; }
+.hidden-upload-input { display: none; }
 
 .desktop-rail { width: 288px; padding-top: 17px; display: grid; align-content: start; gap: 12px; }
 .rail-card { border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.018)); backdrop-filter: blur(16px); }
@@ -266,7 +267,7 @@ button, a { cursor: pointer; }
   .video-topline { top: 13px; left: 16px; right: 16px; }
   .sound-toggle { top: 11px; right: 69px; }
   .video-info { left: 16px; right: 63px; bottom: 26px; }
-  .video-info h2 { font-size: 20px; }
+  .video-info h2 { font-size: 18px; }
   .action-rail { right: 11px; bottom: 69px; gap: 11px; }
   .sound-disc { right: 12px; bottom: 19px; }
   .now-playing { left: 16px; top: 52px; }
