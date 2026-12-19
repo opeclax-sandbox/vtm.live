@@ -9,6 +9,8 @@ VITAMIN.LIVE là nền tảng social video mobile-first bằng tiếng Việt, l
 - Khi video đang phát, ẩn tiêu đề/caption và các nút thích, bình luận, chia sẻ, lưu để giữ khung hình sạch; khi người dùng tạm dừng, hiển thị lại các phần này.
 - Tiêu đề video dùng cỡ chữ nhỏ gọn; tương tác video gồm thích, bình luận, chia sẻ, lưu.
 - Luồng đăng video cho phép file video tối đa 30 phút và từ chối file vượt giới hạn ở phía trình duyệt.
+- Video dài phải phát theo byte range/partial content, cho phép seek và buffer theo đoạn thay vì tải toàn bộ file một lần.
+- Media lâu dài phải đi qua object storage/CDN; không phụ thuộc filesystem tạm hoặc commit video lớn vào Git.
 - Hiển thị creator, caption, hashtag, âm thanh đang dùng, lượt xem và trạng thái LIVE.
 - Tab LIVE có các phiên đang phát với thumbnail, creator, người xem và nút xem ngay.
 - Khám phá có tìm kiếm, hashtag thịnh hành và creator nổi bật.
@@ -28,5 +30,6 @@ VITAMIN.LIVE là nền tảng social video mobile-first bằng tiếng Việt, l
 - Feed có snap scroll và các nút like/comment/share/save hoạt động.
 - Khi phát video, title/action rail ẩn; khi pause, title/action rail hiện lại.
 - Nút đăng video kiểm tra thời lượng file với ngưỡng 30 phút.
+- Endpoint media trả `Accept-Ranges`, `Content-Range` khi có request range và cache policy phù hợp cho browser/CDN.
 - Modal đăng nhập mở từ nút Đăng nhập.
 - Kết nối Instagram có thể chuyển qua lại trạng thái demo kết nối/ngắt kết nối.

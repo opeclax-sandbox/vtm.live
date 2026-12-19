@@ -59,7 +59,7 @@ type LiveRoom = {
   category: string;
 };
 
-const VIDEO_URL = "https://storage.googleapis.com/coverr-main/mp4/Mt_Baker.mp4";
+const VIDEO_URL = "/api/media/stream/mt-baker";
 const MAX_VIDEO_DURATION_SECONDS = 30 * 60;
 
 const videos: VideoItem[] = [
@@ -252,7 +252,7 @@ function VideoCard({
   return (
     <article className="video-card" onDoubleClick={onLike}>
       <img className="video-poster" src={item.cover} alt="" />
-      <video ref={videoRef} className="video-player" src={item.video} poster={item.cover} autoPlay loop muted={muted} playsInline preload="metadata" />
+      <video ref={videoRef} className="video-player" src={item.video} poster={item.cover} autoPlay loop muted={muted} playsInline preload="auto" />
       <div className="video-shade" />
       <button className="video-click-layer" aria-label={paused ? "Phát video" : "Tạm dừng video"} onClick={togglePlayback}>
         {paused && <span className="pause-indicator"><Play size={32} fill="white" /></span>}
