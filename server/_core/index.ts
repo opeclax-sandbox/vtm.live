@@ -10,6 +10,15 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { sdk } from "./sdk";
 import { storageGetSignedPutUrl } from "../storage";
+import {
+  MAX_VIDEO_DURATION_SECONDS,
+  MAX_VIDEO_SIZE_BYTES,
+  createMediaUploadSession,
+  getMediaUploadSession,
+  markMediaUploadProcessing,
+  markMediaUploadReady,
+  sanitizeVideoFilename,
+} from "../mediaUploads";
 
 const VIDEO_SOURCES: Record<string, string> = {
   "mt-baker": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
@@ -73,38 +82,102 @@ async function startServer() {
   // Keep long videos seekable: browsers request byte ranges and the edge may reuse them.
   app.get("/api/media/stream/:id", streamVideo);
   app.head("/api/media/stream/:id", streamVideo);
-  app.post("/api/media/upload-url", async (req, res) => {
+  app.post("/api/media/uploads", async (req, res) => {
+    let user;
     try {
-      await sdk.authenticateRequest(req);
+      user = await sdk.authenticateRequest(req);
     } catch {
       res.status(401).json({ error: "Đăng nhập để tải video lên" });
       return;
     }
 
-    const filename = typeof req.body?.filename === "string" ? req.body.filename : "";
-    const contentType = typeof req.body?.contentType === "string" ? req.body.contentType : "";
-    if (!contentType.startsWith("video/")) {
-      res.status(400).json({ error: "Chỉ chấp nhận tệp video" });
-      return;
-    }
-
-    const safeName = filename
-      .normalize("NFKC")
-      .replace(/[^a-zA-Z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 120) || "video.mp4";
-
     try {
-      const { key, url } = await storageGetSignedPutUrl(`videos/${safeName}`);
-      res.json({
+      const filename = typeof req.body?.filename === "string" ? req.body.filename : "";
+      const contentType = typeof req.body?.contentType === "string" ? req.body.contentType : "";
+      const sizeBytes = Number(req.body?.sizeBytes);
+      if (!contentType.startsWith("video/")) {
+        res.status(400).json({ error: "Chỉ chấp nhận tệp video" });
+        return;
+      }
+      if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_VIDEO_SIZE_BYTES) {
+        res.status(400).json({ error: "Kích thước video không hợp lệ hoặc vượt quá 4GB" });
+        return;
+      }
+
+      const safeName = sanitizeVideoFilename(filename);
+      const { key, url } = await storageGetSignedPutUrl(`videos/${user.id}/${safeName}`);
+      const session = createMediaUploadSession({
+        ownerId: user.id,
+        filename: safeName,
+        contentType,
+        storageKey: key,
+        publicUrl: `/manus-storage/${key}`,
+        sizeBytes,
+      });
+      res.status(201).json({
+        sessionId: session.id,
+        status: session.status,
         key,
         uploadUrl: url,
-        publicUrl: `/manus-storage/${key}`,
-        maxDurationSeconds: 30 * 60,
+        publicUrl: session.publicUrl,
+        maxDurationSeconds: MAX_VIDEO_DURATION_SECONDS,
       });
-    } catch (error) {
-      console.error("[Storage] Failed to create video upload URL", error);
+    } catch {
       res.status(503).json({ error: "Object storage hiện chưa sẵn sàng" });
+    }
+  });
+  app.post("/api/media/upload-url", async (req, res) => {
+    // Deprecated endpoint retained so older clients receive an actionable response.
+    res.status(410).json({ error: "Endpoint đã thay đổi, dùng /api/media/uploads" });
+  });
+  app.post("/api/media/uploads/:id/complete", async (req, res) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      const session = getMediaUploadSession(req.params.id, user.id);
+      if (!session) {
+        res.status(404).json({ error: "Không tìm thấy phiên upload" });
+        return;
+      }
+      const sizeBytes = Number(req.body?.sizeBytes);
+      const durationSeconds = Number(req.body?.durationSeconds);
+      if (!Number.isSafeInteger(sizeBytes) || sizeBytes !== session.sizeBytes) {
+        res.status(400).json({ error: "Kích thước video không khớp phiên upload" });
+        return;
+      }
+      if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > MAX_VIDEO_DURATION_SECONDS) {
+        res.status(400).json({ error: "Thời lượng video phải từ 0 đến 30 phút" });
+        return;
+      }
+      const processing = markMediaUploadProcessing(session, {
+        sizeBytes,
+        durationSeconds,
+      });
+      // Transcoding worker sẽ thay thế bước này ở giai đoạn tiếp theo.
+      const ready = markMediaUploadReady(processing);
+      res.json({ sessionId: ready.id, status: ready.status, publicUrl: ready.publicUrl });
+    } catch {
+      res.status(401).json({ error: "Đăng nhập để hoàn tất upload" });
+    }
+  });
+  app.get("/api/media/uploads/:id", async (req, res) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      const session = getMediaUploadSession(req.params.id, user.id);
+      if (!session) {
+        res.status(404).json({ error: "Không tìm thấy phiên upload" });
+        return;
+      }
+      res.json({
+        sessionId: session.id,
+        status: session.status,
+        filename: session.filename,
+        sizeBytes: session.sizeBytes,
+        durationSeconds: session.durationSeconds,
+        publicUrl: session.publicUrl,
+        errorMessage: session.errorMessage,
+      });
+    } catch {
+      res.status(401).json({ error: "Đăng nhập để xem trạng thái upload" });
     }
   });
   registerOAuthRoutes(app);

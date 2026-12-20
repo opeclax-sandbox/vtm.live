@@ -32,7 +32,13 @@ pnpm db:migrate
 pnpm db:push
 ```
 
-Server dùng `PORT` (mặc định `3000`). Lệnh `pnpm test:e2e` tự khởi động dev server, dùng viewport mobile 390×844 và kiểm tra portrait player, horizontal overflow, vertical scroll-snap, swipe lên/xuống và hiển thị metadata/action rail khi pause.
+Server dùng `PORT` (mặc định `3000`). Lệnh `pnpm test:e2e` tự khởi động dev server, dùng viewport mobile 390×844 và kiểm tra portrait player, horizontal overflow, vertical scroll-snap, swipe lên/xuống, upload object storage và hiển thị metadata/action rail khi pause.
+
+## Upload video
+
+Client tạo upload session qua `POST /api/media/uploads`, nhận signed PUT URL và upload trực tiếp lên object storage. Sau khi PUT thành công, client gọi `POST /api/media/uploads/:id/complete` để xác nhận kích thước/thời lượng; trạng thái có thể truy vấn qua `GET /api/media/uploads/:id`. Video được giới hạn tối đa 30 phút và 4GB.
+
+Các trạng thái session hiện có là `pending`, `uploaded`, `processing`, `ready` và `failed`. Phiên bản hiện tại hoàn tất bước xử lý metadata ngay sau khi object storage xác nhận; transcoding worker/HLS sẽ được nối vào bước `processing` ở giai đoạn tiếp theo.
 
 ## Tài liệu
 

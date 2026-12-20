@@ -63,6 +63,7 @@ type LiveRoom = {
 
 const VIDEO_URL = "/api/media/stream/mt-baker";
 const MAX_VIDEO_DURATION_SECONDS = 30 * 60;
+const MAX_VIDEO_SIZE_BYTES = 4 * 1024 * 1024 * 1024;
 
 const videos: VideoItem[] = [
   {
@@ -365,6 +366,11 @@ export default function Home() {
       event.target.value = "";
       return;
     }
+    if (file.size <= 0 || file.size > MAX_VIDEO_SIZE_BYTES) {
+      toast.error("Video phải lớn hơn 0 và không vượt quá 4GB.");
+      event.target.value = "";
+      return;
+    }
     const previewUrl = URL.createObjectURL(file);
     const probe = document.createElement("video");
     probe.preload = "metadata";
@@ -376,16 +382,21 @@ export default function Home() {
         return;
       }
 
-      const loadingToast = toast.loading("Đang chuẩn bị object storage...");
+      if (!Number.isFinite(probe.duration) || probe.duration <= 0) {
+        toast.error("Không đọc được thời lượng video.");
+        event.target.value = "";
+        return;
+      }
+      const loadingToast = toast.loading("Đang tạo phiên upload...");
       try {
-        const response = await fetch("/api/media/upload-url", {
+        const response = await fetch("/api/media/uploads", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ filename: file.name, contentType: file.type }),
+          body: JSON.stringify({ filename: file.name, contentType: file.type, sizeBytes: file.size }),
         });
-        const payload = (await response.json()) as { uploadUrl?: string; publicUrl?: string; error?: string };
-        if (!response.ok || !payload.uploadUrl) throw new Error(payload.error || "Không thể tạo upload URL");
+        const payload = (await response.json()) as { sessionId?: string; uploadUrl?: string; error?: string };
+        if (!response.ok || !payload.sessionId || !payload.uploadUrl) throw new Error(payload.error || "Không thể tạo phiên upload");
 
         const uploadResponse = await fetch(payload.uploadUrl, {
           method: "PUT",
@@ -393,7 +404,18 @@ export default function Home() {
           body: file,
         });
         if (!uploadResponse.ok) throw new Error("Object storage từ chối file video");
-        toast.success(`Đã lưu “${file.name}” vào object storage.`);
+        toast.loading("Đang xác nhận và xử lý video...", { id: loadingToast });
+        const completeResponse = await fetch(`/api/media/uploads/${payload.sessionId}/complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ sizeBytes: file.size, durationSeconds: probe.duration }),
+        });
+        const completePayload = (await completeResponse.json()) as { status?: string; error?: string };
+        if (!completeResponse.ok || completePayload.status !== "ready") {
+          throw new Error(completePayload.error || "Video chưa sẵn sàng để phát");
+        }
+        toast.success(`Đã lưu “${file.name}” vào object storage và sẵn sàng phát.`, { id: loadingToast });
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Upload video thất bại.");
       } finally {
@@ -423,8 +445,8 @@ export default function Home() {
         {activeTab === "profile" && <ProfilePanel onConnect={() => { setConnected((current) => !current); toast.success(connected ? "Đã ngắt kết nối Instagram." : "Đã kết nối Instagram demo."); }} />}
         <aside className="desktop-rail"><div className="rail-card rail-live"><div className="rail-card-heading"><span><i className="live-dot" /> ĐANG LIVE</span><button onClick={() => setActiveTab("live")}>Xem tất cả</button></div><div className="rail-live-feature"><img src={liveRooms[0].cover} alt="" /><div><strong>{liveRooms[0].title}</strong><span><img src={liveRooms[0].avatar} alt="" /> @{liveRooms[0].creator} · {liveRooms[0].viewers} đang xem</span></div><button className="play-circle" onClick={() => setActiveTab("live")}><Play size={14} fill="white" /></button></div></div><div className="rail-card connect-rail"><div className="rail-instagram"><Instagram size={18} /></div><div><span className="eyebrow">NGUỒN CỦA BẠN</span><h3>Instagram</h3><p>{connected ? "Đã kết nối demo" : "Chưa kết nối tài khoản"}</p></div><button className={connected ? "connected-button" : "plus-button"} onClick={() => { setConnected((current) => !current); toast.success(connected ? "Đã ngắt kết nối Instagram." : "Đã kết nối Instagram demo."); }}>{connected ? <Check size={15} /> : <Plus size={17} />}</button></div><div className="rail-note"><Headphones size={15} /><span>Âm thanh của bạn<br /><strong>Chạm để tạo playlist</strong></span><button>→</button></div></aside>
       </main>
-      <input ref={uploadInputRef} className="hidden-upload-input" type="file" accept="video/*" onChange={handleVideoUpload} />
-      <nav className="bottom-nav"><button className={activeTab === "home" ? "active" : ""} onClick={() => setActiveTab("home")}><Sparkles size={20} /><span>Feed</span></button><button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><Radio size={20} /><span>LIVE</span></button><button className="create-button" title="Đăng video tối đa 30 phút" aria-label="Đăng video tối đa 30 phút" onClick={() => uploadInputRef.current?.click()}><Plus size={22} /></button><button className={activeTab === "discover" ? "active" : ""} onClick={() => setActiveTab("discover")}><Search size={20} /><span>Khám phá</span></button><button className={activeTab === "profile" ? "active" : ""} onClick={() => setActiveTab("profile")}><UserRound size={20} /><span>Hồ sơ</span></button></nav>
+      <input ref={uploadInputRef} data-testid="video-upload-input" className="hidden-upload-input" type="file" accept="video/*" onChange={handleVideoUpload} />
+      <nav className="bottom-nav"><button className={activeTab === "home" ? "active" : ""} onClick={() => setActiveTab("home")}><Sparkles size={20} /><span>Feed</span></button><button className={activeTab === "live" ? "active" : ""} onClick={() => setActiveTab("live")}><Radio size={20} /><span>LIVE</span></button><button className="create-button" data-testid="open-video-upload" title="Đăng video tối đa 30 phút" aria-label="Đăng video tối đa 30 phút" onClick={() => uploadInputRef.current?.click()}><Plus size={22} /></button><button className={activeTab === "discover" ? "active" : ""} onClick={() => setActiveTab("discover")}><Search size={20} /><span>Khám phá</span></button><button className={activeTab === "profile" ? "active" : ""} onClick={() => setActiveTab("profile")}><UserRound size={20} /><span>Hồ sơ</span></button></nav>
       {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
       {commentsOpen && <CommentsSheet onClose={() => setCommentsOpen(false)} />}
     </div>
