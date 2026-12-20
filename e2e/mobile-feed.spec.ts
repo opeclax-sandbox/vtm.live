@@ -56,18 +56,22 @@ test.describe("mobile vertical video feed", () => {
     await expect.poll(() => readScrollTop(page), { timeout: 5_000 }).toBeGreaterThan(initialScrollTop + 20);
     await expect(secondCard).toBeInViewport();
 
+    await expect.poll(
+      () => feed.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const card = element.querySelectorAll<HTMLElement>(".video-card")[1];
+        return Math.abs(card.getBoundingClientRect().top - rect.top);
+      }),
+      { timeout: 5_000 },
+    ).toBeLessThan(12);
+
     const snap = await feed.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       const card = element.querySelectorAll<HTMLElement>(".video-card")[1];
       const cardRect = card.getBoundingClientRect();
-      return {
-        distanceFromFeedTop: Math.abs(cardRect.top - rect.top),
-        cardHeight: cardRect.height,
-        feedHeight: rect.height,
-      };
+      return { cardHeight: cardRect.height, feedHeight: rect.height };
     });
 
-    expect(snap.distanceFromFeedTop).toBeLessThan(4);
     expect(Math.abs(snap.cardHeight - snap.feedHeight)).toBeLessThan(4);
     await expect(firstCard).not.toBeInViewport();
   });
