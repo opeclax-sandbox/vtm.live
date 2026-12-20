@@ -42,6 +42,7 @@ Các trạng thái session hiện có là `pending`, `uploaded`, `processing`, `
 
 ## Tài liệu
 
+- [API upload video](./video-upload-api.md)
 - [Kiểm tra Instagram Live API](./instagram-live-api-check.md)
 - [Thiết kế thuật toán đề xuất](./recommendation-design.md)
 - [Sơ đồ kiến trúc đề xuất](./recommendation-architecture.md)
